@@ -54,7 +54,17 @@ function collect(ws, count = 1) {
 
 /** Resolves with the close event arguments. */
 function closed(ws) {
-  return new Promise((resolve) => ws.once('close', (code, reason) => resolve({ code, reason })));
+  // Bounded: a socket that never reports `close` must fail the test in
+  // seconds with a readable message instead of stalling the whole file
+  // until the runner's file timeout.
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timed out after 10000 ms waiting for the "close" event')), 10000);
+    timer.unref();
+    ws.once('close', (code, reason) => {
+      clearTimeout(timer);
+      resolve({ code, reason });
+    });
+  });
 }
 
 /** Starts a plain Node.js HTTP server and resolves once it listens. */
