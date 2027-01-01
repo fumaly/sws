@@ -868,8 +868,18 @@ mod tests {
     ) -> (WebSocketServer, mpsc::Receiver<ServerEvent>, String) {
         let (tx, rx) = mpsc::channel(64);
         let server = WebSocketServer::bind(options.clone(), tx).await.unwrap();
-        let url = format!("ws://{}", server.local_addr());
-        (server, rx, url)
+        // The default host is the wildcard address, which Windows refuses as a
+        // connect destination: address the loopback of the same family instead.
+        let address = match server.local_addr() {
+            SocketAddr::V4(address) if address.ip().is_unspecified() => {
+                SocketAddr::from(([127, 0, 0, 1], address.port()))
+            }
+            SocketAddr::V6(address) if address.ip().is_unspecified() => {
+                SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, address.port()))
+            }
+            address => address,
+        };
+        (server, rx, format!("ws://{address}"))
     }
 
     fn client_options() -> ClientOptions {
@@ -1185,7 +1195,11 @@ mod tests {
             ..client_options()
         };
         let ws_task = tokio::spawn(async move { WebSocket::connect(&url, &client).await.unwrap() });
-        match events.recv().await.unwrap() {
+        match tokio::time::timeout(Duration::from_secs(5), events.recv())
+            .await
+            .unwrap()
+            .unwrap()
+        {
             ServerEvent::Upgrade {
                 extensions,
                 protocols,
@@ -1317,7 +1331,11 @@ mod tests {
                 .await
                 .unwrap()
         });
-        match events.recv().await.unwrap() {
+        match tokio::time::timeout(Duration::from_secs(5), events.recv())
+            .await
+            .unwrap()
+            .unwrap()
+        {
             ServerEvent::Upgrade { respond, .. } => respond
                 .send(Decision::Accept {
                     protocol: None,
