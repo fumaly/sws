@@ -765,11 +765,18 @@ mod tests {
             let mut frame = vec![0x81, len as u8];
             frame.extend_from_slice(&rest[4..]);
             socket.write_all(&frame).await.unwrap();
+            // Read the client's close frame and answer with our own. The whole
+            // frame has to be drained first: closing a socket that still has
+            // unread data sends an RST on Windows, which would discard the
+            // close frame and turn the handshake into an abnormal close.
             let mut close = [0u8; 2];
             tokio::time::timeout(Duration::from_secs(5), socket.read_exact(&mut close))
                 .await
                 .unwrap()
                 .unwrap();
+            let mask = if close[1] & 0x80 != 0 { 4 } else { 0 };
+            let mut payload = vec![0u8; mask + (close[1] & 0x7F) as usize];
+            socket.read_exact(&mut payload).await.unwrap();
             socket.write_all(&[0x88, 0x02, 0x03, 0xE8]).await.unwrap();
             request
         });

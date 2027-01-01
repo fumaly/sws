@@ -46,9 +46,11 @@ describe('resources', () => {
     const last = samples[samples.length - 1];
     // 1.2 million messages and 300 MiB later: nothing may be retained. RSS
     // also covers the native side and allocator arenas, so its bound is
-    // looser than the heap's.
+    // looser than the heap's, and looser still on Windows, where the allocator
+    // keeps freed pages in the working set.
+    const rssBudget = process.platform === 'win32' ? 192 : 96;
     assert.ok(last.heap - first.heap < 16 * 1024 * 1024, `heap grew by ${((last.heap - first.heap) / 1048576).toFixed(1)} MiB`);
-    assert.ok(last.rss - first.rss < 96 * 1024 * 1024, `RSS grew by ${((last.rss - first.rss) / 1048576).toFixed(1)} MiB`);
+    assert.ok(last.rss - first.rss < rssBudget * 1024 * 1024, `RSS grew by ${((last.rss - first.rss) / 1048576).toFixed(1)} MiB`);
   });
 
   test('connection churn leaves no clients, sockets or threads behind', async (t) => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the Autobahn|Testsuite against SWS in both directions and prints a
-# summary. Requires `wstest` (Python 2 only; see autobahn/README.md) and a
-# built native addon in the package root.
+# summary. Requires `wstest` (from autobahn-testsuite; see autobahn/README.md)
+# and a built native addon in the package root.
 #
 # Usage: autobahn/run.sh [server|client|both]
 set -euo pipefail

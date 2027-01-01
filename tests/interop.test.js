@@ -9,7 +9,7 @@ const { once } = require('events');
 const crypto = require('crypto');
 const WS = require('ws');
 const SWS = require('..');
-const { startEchoServer, urlFor, collect, closed, delay } = require('./helpers');
+const { startEchoServer, urlFor, collect, closed, delay, tlsFixture } = require('./helpers');
 
 const PAYLOADS = ['plain text', Buffer.from([0, 1, 2, 3, 255]), 'héllo wörld 🚀', Buffer.alloc(70 * 1024, 42)];
 
@@ -132,13 +132,7 @@ describe('ws client talking to an SWS server', () => {
 
 describe('SWS to SWS over TLS', () => {
   test('standalone server with tls and a client that trusts the certificate', async (t) => {
-    // A throwaway self-signed certificate generated with OpenSSL.
-    const { execFileSync } = require('child_process');
-    const dir = require('fs').mkdtempSync('/tmp/sws-tls-');
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${dir}/key.pem`, '-out', `${dir}/cert.pem`, '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-addext', 'basicConstraints=critical,CA:FALSE'], { stdio: 'ignore' });
-    const fs = require('fs');
-    const key = fs.readFileSync(`${dir}/key.pem`, 'utf8');
-    const cert = fs.readFileSync(`${dir}/cert.pem`, 'utf8');
+    const { key, cert } = tlsFixture();
     const wss = await startEchoServer({ tls: { key, cert } });
     wss.on('tlsClientError', () => {});
     t.after(() => wss.close());
@@ -170,13 +164,10 @@ describe('SWS to SWS over TLS', () => {
   });
 
   test('a ws client can connect to the SWS TLS server with the CA', async (t) => {
-    const { execFileSync } = require('child_process');
-    const fs = require('fs');
-    const dir = fs.mkdtempSync('/tmp/sws-tls-');
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', `${dir}/key.pem`, '-out', `${dir}/cert.pem`, '-days', '2', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1', '-addext', 'basicConstraints=critical,CA:FALSE'], { stdio: 'ignore' });
-    const wss = await startEchoServer({ tls: { key: fs.readFileSync(`${dir}/key.pem`, 'utf8'), cert: fs.readFileSync(`${dir}/cert.pem`, 'utf8') } });
+    const { key, cert } = tlsFixture();
+    const wss = await startEchoServer({ tls: { key, cert } });
     t.after(() => wss.close());
-    const ws = await wsConnect(urlFor(wss, 'wss'), { ca: fs.readFileSync(`${dir}/cert.pem`) });
+    const ws = await wsConnect(urlFor(wss, 'wss'), { ca: cert });
     const echoed = wsCollect(ws, 1);
     ws.send('from ws');
     assert.equal((await echoed)[0].data.toString(), 'from ws');
