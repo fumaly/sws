@@ -1,0 +1,49 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/sws-codec",
+  "crates/sws-compression",
+  "crates/sws-transport",
+  "crates/sws-core",
+  "crates/sws-client",
+  "crates/sws-server",
+  "crates/sws-node",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/fumaly/sws"
+rust-version = "1.88"
+
+[workspace.dependencies]
+sws-codec = { path = "crates/sws-codec" }
+sws-compression = { path = "crates/sws-compression" }
+sws-transport = { path = "crates/sws-transport" }
+sws-core = { path = "crates/sws-core" }
+sws-client = { path = "crates/sws-client" }
+sws-server = { path = "crates/sws-server" }
+
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros"] }
+bytes = "1"
+httparse = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+rustls-pemfile = "2"
+# zlib-rs backend: pure Rust, so users need no C toolchain, and it honours
+# reduced LZ77 window sizes when compressing.
+flate2 = { version = "1.0", default-features = false, features = ["zlib-rs"] }
+sha1 = "0.10"
+base64 = "0.22"
+rand = "0.9"
+thiserror = "2"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
+
+[profile.release.package.sws-node]
+strip = "symbols"

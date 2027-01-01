@@ -1,0 +1,181 @@
+name: Release
+
+# Builds the native addon for every target, runs a runtime smoke test on
+# each target that the runner can execute natively, and publishes.
+#
+# Only targets that passed the runtime test suite are published to npm and
+# listed in the package's optionalDependencies: each matrix leg that ran
+# the suite uploads a `tested-<triple>` artifact, and the publish job
+# advertises exactly those (see scripts/platform-packages.js). Binaries of
+# the other legs are attached to the GitHub release as untested artifacts
+# and are never advertised on npm.
+#
+# `x86_64-unknown-linux-musl` is cross-compiled with zig but can still be
+# runtime tested on the runner, inside the official Alpine Node.js image
+# (musl, no glibc), so it is tested and advertised as well.
+#
+# Authentication: when the `NPM_TOKEN` repository secret is set it is used;
+# otherwise publishing relies on npm Trusted Publishing (configure the
+# package on npmjs.com with this repository, workflow and environment). Both
+# paths generate provenance.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build ${{ matrix.triple }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # `cross: true` targets are cross-compiled and cannot run on the runner.
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, triple: linux-x64-gnu, cross: false }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, triple: linux-x64-musl, cross: true }
+          - { os: ubuntu-latest, target: aarch64-unknown-linux-gnu, triple: linux-arm64-gnu, cross: true }
+          - { os: ubuntu-latest, target: aarch64-unknown-linux-musl, triple: linux-arm64-musl, cross: true }
+          - { os: macos-13, target: x86_64-apple-darwin, triple: darwin-x64, cross: false }
+          - { os: macos-latest, target: aarch64-apple-darwin, triple: darwin-arm64, cross: false }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, triple: win32-x64-msvc, cross: false }
+          - { os: windows-latest, target: aarch64-pc-windows-msvc, triple: win32-arm64-msvc, cross: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Build native addon
+        run: npx napi build --platform --release --target ${{ matrix.target }} ${{ matrix.cross && '--zig' || '' }} --js false --dts false
+      - name: Runtime smoke test
+        if: ${{ !matrix.cross }}
+        run: |
+          cp speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node
+          node -e "
+            const SWS = require('./index.js');
+            const wss = new SWS.WebSocketServer({ port: 0 }, (ws) => ws.on('message', (d) => ws.send(d)));
+            wss.on('listening', () => {
+              const ws = new SWS.WebSocket('ws://127.0.0.1:' + wss.address().port);
+              ws.on('message', () => { ws.close(1000); });
+              ws.on('close', (code) => { wss.close(() => { if (code !== 1000) process.exit(1); console.log('smoke test ok'); }); });
+              ws.on('error', (err) => { console.error(err); process.exit(1); });
+              ws.on('open', () => ws.send('ping'));
+            });
+          "
+          rm ./sws.${{ matrix.triple }}.node
+      - name: Runtime test suite
+        if: ${{ !matrix.cross }}
+        run: |
+          cp speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node
+          npm test
+          npm run test:ts
+      # The musl x64 binary cannot run on the glibc runner, but it runs in
+      # the official Alpine Node.js image: the complete suite, not a smoke test.
+      - name: Runtime test suite in Alpine (musl x64)
+        if: matrix.triple == 'linux-x64-musl'
+        run: |
+          mkdir -p npm/${{ matrix.triple }}
+          cp speedywebsockets.${{ matrix.triple }}.node npm/${{ matrix.triple }}/
+          docker run --rm -v "$PWD:/src" -w /src node:24-alpine sh -c '
+            cp npm/${{ matrix.triple }}/speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node &&
+            npm install --ignore-scripts --no-audit --no-fund && npm test && npm run test:ts'
+      # The publish job advertises exactly the targets that left this marker.
+      - name: Mark as runtime tested
+        if: ${{ !matrix.cross || matrix.triple == 'linux-x64-musl' }}
+        run: echo "${{ matrix.triple }}" > tested-${{ matrix.triple }}.txt
+      - uses: actions/upload-artifact@v4
+        if: ${{ !matrix.cross || matrix.triple == 'linux-x64-musl' }}
+        with:
+          name: tested-${{ matrix.triple }}
+          path: tested-${{ matrix.triple }}.txt
+      - name: Place artifact
+        run: |
+          mkdir -p npm/${{ matrix.triple }}
+          cp speedywebsockets.${{ matrix.triple }}.node npm/${{ matrix.triple }}/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.triple }}
+          path: npm/${{ matrix.triple }}/speedywebsockets.${{ matrix.triple }}.node
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Assemble platform packages
+        run: |
+          for dir in artifacts/native-*; do
+            triple="${dir#artifacts/native-}"
+            mkdir -p "npm/$triple"
+            cp "$dir"/*.node "npm/$triple/"
+          done
+      # Exactly the matrix legs that ran the runtime test suite. A leg that
+      # did not run it leaves no `tested-<triple>` artifact, so its binary is
+      # never advertised, and a missing binary for a tested leg fails here.
+      - name: Advertise exactly the tested targets
+        run: |
+          tested="$(find artifacts -maxdepth 1 -name 'tested-*' -printf '%f
+' | sed 's/^tested-//' | sort | paste -sd, -)"
+          echo "tested targets: $tested"
+          [ -n "$tested" ]
+          node scripts/platform-packages.js --targets "$tested"
+      - run: node scripts/prepublish.js
+      - name: Verify installation from the packed tarballs
+        run: |
+          mkdir -p /tmp/packs
+          npm pack --pack-destination /tmp/packs
+          for triple in $(node -e "console.log(Object.keys(require('./package.json').optionalDependencies).map((n) => n.replace('speedywebsockets-', '')).join(' '))"); do
+            (cd "npm/$triple" && npm pack --pack-destination /tmp/packs)
+          done
+          mkdir -p /tmp/install && cd /tmp/install && npm init -y >/dev/null
+          npm install /tmp/packs/speedywebsockets-*.tgz --no-audit --no-fund
+          node -e "const { WebSocketServer } = require('speedywebsockets'); console.log('installed:', typeof WebSocketServer)"
+      - name: Configure npm authentication
+        run: |
+          if [ -n "${{ secrets.NPM_TOKEN }}" ]; then
+            echo "//registry.npmjs.org/:_authToken=${{ secrets.NPM_TOKEN }}" > ~/.npmrc
+            echo "using the NPM_TOKEN secret"
+          else
+            echo "no NPM_TOKEN secret: publishing with npm Trusted Publishing (OIDC)"
+          fi
+      - name: Publish platform packages
+        run: |
+          for triple in $(node -e "console.log(Object.keys(require('./package.json').optionalDependencies).map((n) => n.replace('speedywebsockets-', '')).join(' '))"); do
+            (cd "npm/$triple" && npm publish --provenance --access public)
+          done
+      - name: Publish root package
+        run: npm publish --provenance --access public
+      - name: GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: npm/*/speedywebsockets.*.node
+          body: |
+            Prebuilt binaries for the platforms listed in the package's
+            optionalDependencies passed a runtime smoke test and the test
+            suite before publishing. Binaries for other attached targets
+            were cross-compiled and are not published to npm until they
+            have been tested on their platform.

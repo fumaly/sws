@@ -1,0 +1,25 @@
+[package]
+name = "sws-server"
+description = "WebSocket server for SWS (Speedy WebSockets)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sws-core = { workspace = true }
+sws-compression = { workspace = true }
+sws-transport = { workspace = true }
+tokio = { workspace = true }
+tokio-rustls = { workspace = true }
+thiserror = { workspace = true }
+# Binding with an explicit listen backlog: `TcpListener::bind` would use the
+# standard library's fixed backlog of 128.
+socket2 = "0.6"
+
+[dev-dependencies]
+sws-client = { workspace = true }
+rcgen = "0.14"
+bytes = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "rt", "macros", "time", "net"] }

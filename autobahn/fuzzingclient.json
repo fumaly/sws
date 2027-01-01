@@ -1,0 +1,7 @@
+{
+  "outdir": "./reports/servers",
+  "servers": [{ "url": "ws://127.0.0.1:9001", "agent": "SWS server" }],
+  "cases": ["*"],
+  "exclude-cases": [],
+  "exclude-agent-cases": {}
+}

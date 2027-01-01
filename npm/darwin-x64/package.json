@@ -1,0 +1,23 @@
+{
+  "name": "speedywebsockets-darwin-x64",
+  "version": "0.1.0",
+  "description": "Speedy WebSockets (SWS) native addon for darwin-x64",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fumaly/sws.git"
+  },
+  "main": "speedywebsockets.darwin-x64.node",
+  "files": [
+    "speedywebsockets.darwin-x64.node"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

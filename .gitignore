@@ -1,0 +1,20 @@
+# Rust
+/target/
+**/*.node
+
+# Node
+/node_modules/
+npm-debug.log*
+
+# Generated Autobahn and benchmark output: the per-case HTML pages and
+# logs are large; index.json and summary.json of each run are kept as evidence.
+/autobahn/reports/*.log
+/autobahn/reports/**/*.html
+/bench/results/*.local.json
+
+# Editors
+.DS_Store
+
+# core dumps
+core
+*.core

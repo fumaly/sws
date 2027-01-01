@@ -1,0 +1,76 @@
+# Autobahn|Testsuite results
+
+SWS is tested against [Autobahn|Testsuite](https://github.com/crossbario/autobahn-testsuite)
+0.8.2 (Autobahn 0.10.9) in both directions, with `permessage-deflate`
+disabled and enabled. Every case of the 517-case suite was executed; there
+are **no failed or errored cases in any of the four runs**.
+
+## Results (SWS 0.1.0)
+
+| Run | Role of SWS | `permessage-deflate` | OK | NON-STRICT | INFORMATIONAL | UNIMPLEMENTED | Failed |
+|---|---|---|---|---|---|---|---|
+| [servers](reports/servers/index.json) | server | off | 296 | 2 | 3 | 216 | 0 |
+| [servers-deflate](reports/servers-deflate/index.json) | server | on | 512 | 2 | 3 | 0 | 0 |
+| [clients](reports/clients/index.json) | client | off | 296 | 2 | 3 | 216 | 0 |
+| [clients-deflate](reports/clients-deflate/index.json) | client | offered | 512 | 2 | 3 | 0 | 0 |
+
+The per-case reports (`index.json`) and the machine readable summaries
+(`summary.json`) of these exact runs are in `reports/`. They were produced
+on 2027-01-01 on x86_64 Linux (glibc 2.41) with Node.js 24.24.0 and the
+release build of the `linux-x64-gnu` addon (Rust 1.101.0) containing every
+change of the 0.1.0 release; the suite was repeated after the final engine
+changes, and four earlier runs during development gave the same counts.
+
+Notes on the table:
+
+- "UNIMPLEMENTED" (216 cases, sections 12 and 13) is what Autobahn reports
+  when the extension is disabled on both sides: those cases only exist for
+  compressed connections. With compression enabled every one of them passes.
+- In the `clients-deflate` run the SWS client offered `permessage-deflate`,
+  but the 0.8.2 fuzzing server does not negotiate the extension, so the
+  frames were uncompressed. That run therefore shows that a declined offer
+  is handled correctly; compression in the client role is covered by the
+  unit tests and by the interop tests against `ws` (see
+  [../docs/COMPATIBILITY.md](../docs/COMPATIBILITY.md)).
+- The same five cases are not "OK" in every run:
+  - **6.4.3, 6.4.4 (NON-STRICT)**: a text message is sent in three chops,
+    the second of which starts an invalid UTF-8 sequence. Strict behaviour
+    is to fail the connection as soon as that chop arrives. SWS validates
+    a frame once it is complete, so it fails the connection with 1007 when
+    the whole message has arrived; Autobahn records this as non-strict.
+  - **7.1.6, 7.13.1, 7.13.2 (INFORMATIONAL)**: Autobahn marks these as
+    implementation defined. 7.1.6 sends a 256 KiB message immediately
+    followed by a close frame and a ping; 7.13.1 and 7.13.2 send close
+    frames with the codes 5000 and 65536, which the specification leaves
+    undefined. SWS answers the invalid close codes with 1002.
+
+## Fragment limit
+
+Cases 9.3.1, 9.3.2, 9.4.1 and 9.4.2 send one message in 16,385 fragments.
+SWS's default `maxFragments` is therefore 1,000,000 (bounded, but far above
+anything a legitimate client sends), and these cases pass. `ws` 8.23.4 with
+its default of 16,384 fragments rejects them: its receiver throws
+`WS_ERR_TOO_MANY_BUFFERED_PARTS` ("Too many message fragments") on case
+9.3.1, and an echo server without an `error` listener exits because of it.
+If you lower `maxFragments` in SWS, those cases fail the same way, which is
+why 16,384 is not the default.
+
+## Reproducing
+
+The fuzzing tools require Python 2 (`wstest`). Either use the official
+Docker image as the CI workflow does, or install
+`autobahntestsuite==0.8.2` into a Python 2.7 environment
+(`pip install autobahntestsuite==0.8.2`). With a built addon in the
+package root:
+
+```sh
+npm run build:release
+WSTEST=/path/to/wstest npm run autobahn        # all four runs
+WSTEST=/path/to/wstest bash autobahn/run.sh server   # SWS as server only
+WSTEST=/path/to/wstest bash autobahn/run.sh client   # SWS as client only
+```
+
+Each run prints a summary and writes it to `autobahn/reports/<run>/`;
+`autobahn/summarize.js` exits with a non-zero status if any case failed.
+Port 9001 is used for the SWS server, ports 9099 and 8080 for the fuzzing
+server and its web interface.

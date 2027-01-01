@@ -1,0 +1,197 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  msrv:
+    name: Minimum supported Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Keep in sync with `rust-version` in Cargo.toml.
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --workspace --all-targets
+
+  javascript:
+    name: JavaScript (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [18, 20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:release
+      - run: npm test
+      - run: npm run test:ts
+
+  autobahn:
+    name: Autobahn fuzzing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:release
+      # The fuzzing tools only run on Python 2, so the official image is used.
+      # `-s` selects the spec file (the outdir inside it differs per run).
+      - name: Run fuzzing client against the SWS server
+        run: |
+          PORT=9001 DEFLATE=0 node autobahn/server.js > /tmp/server.log 2>&1 &
+          sleep 1
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+            wstest -m fuzzingclient -s fuzzingclient.json
+          kill %1 || true
+          PORT=9001 DEFLATE=1 node autobahn/server.js > /tmp/server-deflate.log 2>&1 &
+          sleep 1
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+            wstest -m fuzzingclient -s fuzzingclient-deflate.json
+          kill %1 || true
+      - name: Run fuzzing server against the SWS client
+        run: |
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+            wstest -m fuzzingserver -s fuzzingserver.json > /tmp/fuzzingserver.log 2>&1 &
+          sleep 5
+          DEFLATE=0 node autobahn/client.js
+          sleep 5
+          kill %1 || true
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+            wstest -m fuzzingserver -s fuzzingserver-deflate.json > /tmp/fuzzingserver-deflate.log 2>&1 &
+          sleep 5
+          DEFLATE=1 node autobahn/client.js
+          sleep 5
+          kill %1 || true
+      # summarize.js exits non-zero when any case failed.
+      - name: Summarize
+        run: |
+          for dir in servers servers-deflate clients clients-deflate; do
+            node autobahn/summarize.js "autobahn/reports/$dir/index.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autobahn-reports
+          path: autobahn/reports
+
+  cross:
+    name: Cross-compiled Linux targets
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # zig provides the C compiler and linker for these targets.
+          - { target: x86_64-unknown-linux-musl, triple: linux-x64-musl }
+          - { target: aarch64-unknown-linux-gnu, triple: linux-arm64-gnu }
+          - { target: aarch64-unknown-linux-musl, triple: linux-arm64-musl }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.13.0
+      - run: cargo install cargo-zigbuild --locked
+      - name: Build the addon for the target
+        run: |
+          node scripts/build.js --release --target ${{ matrix.target }}
+          ls -la npm/${{ matrix.triple }}/
+      # The same JavaScript test suite against the musl x64 binary, run
+      # inside Alpine (no glibc): a real runtime test of a cross build.
+      - name: Runtime test of the musl x64 binary in Alpine
+        if: matrix.triple == 'linux-x64-musl'
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src node:24-alpine sh -c '
+            cp npm/linux-x64-musl/speedywebsockets.linux-x64-musl.node sws.linux-x64-musl.node &&
+            npm install --ignore-scripts --no-audit --no-fund && npm test'
+
+  benchmark:
+    name: Benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:release
+      - run: npm run bench -- --quick
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: bench/results
+
+  packaging:
+    name: Packaging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:release
+      - run: node scripts/platform-packages.js
+      - run: node scripts/prepublish.js
+      - name: Install from the packed tarballs without a toolchain
+        run: |
+          npm pack --pack-destination /tmp
+          (cd npm/linux-x64-gnu && npm pack --pack-destination /tmp)
+          mkdir -p /tmp/install && cd /tmp/install && npm init -y >/dev/null
+          npm install /tmp/speedywebsockets-linux-x64-gnu-*.tgz /tmp/speedywebsockets-*.tgz --no-audit --no-fund
+          node -e "
+            const SWS = require('speedywebsockets');
+            const wss = new SWS.WebSocketServer({ port: 0 }, (ws) => ws.on('message', (data) => ws.send(data)));
+            wss.on('listening', () => {
+              const ws = new SWS.WebSocket('ws://127.0.0.1:' + wss.address().port);
+              ws.on('message', () => ws.close(1000));
+              ws.on('close', () => wss.close(() => console.log('installed package ok')));
+              ws.on('open', () => ws.send('ping'));
+            });
+          "
+      # Publishes to an in-process npm registry and installs from it into
+      # an empty directory: optional platform package resolution, CommonJS,
+      # ESM and TypeScript against the installed package, no install scripts.
+      - run: npm run test:install

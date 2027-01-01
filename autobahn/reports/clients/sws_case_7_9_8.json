@@ -1,0 +1,120 @@
+{
+   "agent": "SWS",
+   "behavior": "OK",
+   "behaviorClose": "OK",
+   "case": 243,
+   "closedByMe": true,
+   "createStats": true,
+   "createWirelog": true,
+   "description": "Send close with invalid close code 2000",
+   "droppedByMe": true,
+   "duration": 1,
+   "expectation": "Clean close with protocol error code or drop TCP",
+   "expected": {
+      "OK": []
+   },
+   "expectedClose": {
+      "closeCode": [
+         1002
+      ],
+      "closedByMe": true,
+      "requireClean": false
+   },
+   "failedByMe": false,
+   "httpRequest": "GET /runCase?case=243&agent=SWS HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: sGO/Hvy9td3b4i0ZQVqcEw==\r\nSec-WebSocket-Version: 13\r\nHost: 127.0.0.1:9099\r\n\r\n",
+   "httpResponse": "HTTP/1.1 101 Switching Protocols\r\nServer: AutobahnTestSuite/0.8.2-0.10.9\r\nX-Powered-By: AutobahnPython/0.10.9\r\nUpgrade: WebSocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: 3hW7CH7ajc10JHN/5Mppmd0j+f0=\r\n\r\n",
+   "id": "7.9.8",
+   "isServer": true,
+   "localCloseCode": 2000,
+   "localCloseReason": null,
+   "received": [],
+   "remoteCloseCode": 1002,
+   "remoteCloseReason": "Invalid WebSocket frame: invalid close code 2000",
+   "reportCompressionRatio": false,
+   "reportTime": false,
+   "result": "Actual events match at least one expected.",
+   "resultClose": "Connection was properly closed",
+   "rxFrameStats": {
+      "8": 1
+   },
+   "rxOctetStats": {
+      "56": 1,
+      "179": 1
+   },
+   "started": "2027-01-01T12:18:37.593Z",
+   "trafficStats": null,
+   "txFrameStats": {
+      "8": 1
+   },
+   "txOctetStats": {
+      "4": 1,
+      "206": 1
+   },
+   "wasClean": true,
+   "wasCloseHandshakeTimeout": false,
+   "wasNotCleanReason": null,
+   "wasOpenHandshakeTimeout": false,
+   "wasServerConnectionDropTimeout": false,
+   "wirelog": [
+      [
+         "RO",
+         [
+            179,
+            "474554202f72756e436173653f636173653d323433266167656e743d53575320485454502f312e310d0a557067726164653a20776562736f636b65740d0a436f ..."
+         ]
+      ],
+      [
+         "TO",
+         [
+            206,
+            "485454502f312e312031303120537769746368696e672050726f746f636f6c730d0a5365727665723a204175746f6261686e5465737453756974652f302e382e ..."
+         ],
+         false
+      ],
+      [
+         "TF",
+         [
+            2,
+            "0x07d0"
+         ],
+         8,
+         true,
+         0,
+         null,
+         null,
+         null,
+         false
+      ],
+      [
+         "TO",
+         [
+            4,
+            "880207d0"
+         ],
+         false
+      ],
+      [
+         "KL",
+         1
+      ],
+      [
+         "RO",
+         [
+            56,
+            "88b233070a9230ed43fc456666fb57275df7515465f158627eb255756bff563d2afb5d716bfe5a632af15f6879f7136465f6562738a20337"
+         ]
+      ],
+      [
+         "RF",
+         [
+            50,
+            "0x03ea496e76616c696420576562536f636b6574206672616d653a20696e76616c696420636c6f736520636f64652032303030"
+         ],
+         8,
+         true,
+         0,
+         true,
+         "33070a92"
+      ]
+   ]
+}

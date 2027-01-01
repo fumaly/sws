@@ -1,0 +1,26 @@
+{
+  "name": "speedywebsockets-linux-x64-gnu",
+  "version": "0.1.0",
+  "description": "Speedy WebSockets (SWS) native addon for linux-x64-gnu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fumaly/sws.git"
+  },
+  "main": "speedywebsockets.linux-x64-gnu.node",
+  "files": [
+    "speedywebsockets.linux-x64-gnu.node"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "libc": [
+    "glibc"
+  ]
+}

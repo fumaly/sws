@@ -1,0 +1,10 @@
+{
+  "file": "clients",
+  "counts": {
+    "OK": 296,
+    "UNIMPLEMENTED": 216,
+    "NON-STRICT": 2,
+    "INFORMATIONAL": 3
+  },
+  "failures": []
+}

@@ -1,0 +1,29 @@
+[package]
+name = "sws-node"
+description = "N-API bindings for SWS (Speedy WebSockets)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sws-core = { workspace = true }
+sws-client = { workspace = true }
+sws-server = { workspace = true }
+sws-transport = { workspace = true }
+sws-compression = { workspace = true }
+sws-codec = { workspace = true }
+napi = { version = "2", default-features = false, features = ["napi8", "tokio_rt"] }
+napi-derive = "2"
+tokio = { workspace = true }
+bytes = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+napi-build = "2"

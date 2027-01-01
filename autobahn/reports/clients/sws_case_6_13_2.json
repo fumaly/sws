@@ -1,0 +1,145 @@
+{
+   "agent": "SWS",
+   "behavior": "OK",
+   "behaviorClose": "OK",
+   "case": 121,
+   "closedByMe": false,
+   "createStats": true,
+   "createWirelog": true,
+   "description": "Send a text message with payload which is not valid UTF-8 in one fragment.<br><br>Payload: 0xe020e120e220e320e420e520e620e720e820e920ea20eb20ec20ed20ee20",
+   "droppedByMe": true,
+   "duration": 0,
+   "expectation": "The connection is failed immediately, since the payload is not valid UTF-8.",
+   "expected": {
+      "OK": []
+   },
+   "expectedClose": {
+      "closeCode": [
+         1007
+      ],
+      "closedByMe": false,
+      "closedByWrongEndpointIsFatal": true,
+      "requireClean": false
+   },
+   "failedByMe": false,
+   "httpRequest": "GET /runCase?case=121&agent=SWS HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: Pr7hp0Y5sPvxrH14+lmnNA==\r\nSec-WebSocket-Version: 13\r\nHost: 127.0.0.1:9099\r\n\r\n",
+   "httpResponse": "HTTP/1.1 101 Switching Protocols\r\nServer: AutobahnTestSuite/0.8.2-0.10.9\r\nX-Powered-By: AutobahnPython/0.10.9\r\nUpgrade: WebSocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: +oHGXFK8yS7zhnxViDTO2rR27hA=\r\n\r\n",
+   "id": "6.13.2",
+   "isServer": true,
+   "localCloseCode": 1000,
+   "localCloseReason": null,
+   "received": [],
+   "remoteCloseCode": 1007,
+   "remoteCloseReason": "Invalid WebSocket frame: invalid UTF-8 sequence",
+   "reportCompressionRatio": false,
+   "reportTime": false,
+   "result": "Actual events match at least one expected.",
+   "resultClose": "Connection was properly closed",
+   "rxFrameStats": {
+      "8": 1
+   },
+   "rxOctetStats": {
+      "55": 1,
+      "179": 1
+   },
+   "started": "2027-01-01T12:18:37.423Z",
+   "trafficStats": null,
+   "txFrameStats": {
+      "1": 1,
+      "8": 1
+   },
+   "txOctetStats": {
+      "4": 1,
+      "32": 1,
+      "206": 1
+   },
+   "wasClean": true,
+   "wasCloseHandshakeTimeout": false,
+   "wasNotCleanReason": null,
+   "wasOpenHandshakeTimeout": false,
+   "wasServerConnectionDropTimeout": false,
+   "wirelog": [
+      [
+         "RO",
+         [
+            179,
+            "474554202f72756e436173653f636173653d313231266167656e743d53575320485454502f312e310d0a557067726164653a20776562736f636b65740d0a436f ..."
+         ]
+      ],
+      [
+         "TO",
+         [
+            206,
+            "485454502f312e312031303120537769746368696e672050726f746f636f6c730d0a5365727665723a204175746f6261686e5465737453756974652f302e382e ..."
+         ],
+         false
+      ],
+      [
+         "TF",
+         [
+            30,
+            "0xe020e120e220e320e420e520e620e720e820e920ea20eb20ec20ed20ee20"
+         ],
+         1,
+         true,
+         0,
+         null,
+         null,
+         null,
+         false
+      ],
+      [
+         "TO",
+         [
+            32,
+            "811ee020e120e220e320e420e520e620e720e820e920ea20eb20ec20ed20ee20"
+         ],
+         false
+      ],
+      [
+         "KL",
+         0.5
+      ],
+      [
+         "RO",
+         [
+            55,
+            "88b1d478af4cd797e622a219c325b058f829b62bc02fbf1ddb6cb20ace21b1428f25ba0ece20bd1c8f19803e8274f40bca3da11dc12fb1"
+         ]
+      ],
+      [
+         "RF",
+         [
+            49,
+            "0x03ef496e76616c696420576562536f636b6574206672616d653a20696e76616c6964205554462d382073657175656e6365"
+         ],
+         8,
+         true,
+         0,
+         true,
+         "d478af4c"
+      ],
+      [
+         "TF",
+         [
+            2,
+            "0x03e8"
+         ],
+         8,
+         true,
+         0,
+         null,
+         null,
+         null,
+         false
+      ],
+      [
+         "TO",
+         [
+            4,
+            "880203e8"
+         ],
+         false
+      ]
+   ]
+}

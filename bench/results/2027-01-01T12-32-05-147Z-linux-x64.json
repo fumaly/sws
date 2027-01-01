@@ -1,0 +1,161 @@
+{
+  "generatedAt": "2027-01-01T12:32:05.147Z",
+  "node": "v24.24.0",
+  "platform": "linux x64",
+  "cpu": "Intel(R) Xeon(R) Processor",
+  "cpuCount": 2,
+  "quick": false,
+  "parameters": {
+    "sizes": [
+      16,
+      1024,
+      65536,
+      1048576
+    ],
+    "throughputMessages": [
+      200000,
+      200000,
+      200000,
+      20480
+    ],
+    "latencyRounds": 10000,
+    "broadcastClients": 200,
+    "broadcastRounds": 100,
+    "connectSequential": 2000,
+    "connectParallel": 2000
+  },
+  "results": [
+    {
+      "library": "sws",
+      "version": "0.1.0",
+      "workloads": {
+        "throughput_16B": {
+          "messagesPerSecond": 1270689.4449609444,
+          "megabytesPerSecond": 20.331031119375112,
+          "messages": 200000,
+          "elapsedMs": 157.39487,
+          "cpuUserMs": 219.685,
+          "cpuSystemMs": 25.248,
+          "rssDeltaBytes": 3661824
+        },
+        "throughput_1024B": {
+          "messagesPerSecond": 246377.52146497325,
+          "megabytesPerSecond": 252.29058198013263,
+          "messages": 200000,
+          "elapsedMs": 811.762367,
+          "cpuUserMs": 851.862,
+          "cpuSystemMs": 509.331,
+          "rssDeltaBytes": 3375104
+        },
+        "throughput_65536B": {
+          "messagesPerSecond": 15094.905205385174,
+          "megabytesPerSecond": 989.2597075401228,
+          "messages": 200000,
+          "elapsedMs": 13249.503543,
+          "cpuUserMs": 9664.099,
+          "cpuSystemMs": 9686.245,
+          "rssDeltaBytes": 124682240
+        },
+        "throughput_1048576B": {
+          "messagesPerSecond": 1253.7109576524958,
+          "megabytesPerSecond": 1314.6112211314237,
+          "messages": 20480,
+          "elapsedMs": 16335.50371,
+          "cpuUserMs": 15334.626,
+          "cpuSystemMs": 9104.589,
+          "rssDeltaBytes": 1564672
+        },
+        "latency": {
+          "rounds": 10000,
+          "avgUs": 66.50727279999984,
+          "p50Us": 57.502,
+          "p99Us": 165.934,
+          "maxUs": 3476.08,
+          "cpuUserMs": 499.901,
+          "cpuSystemMs": 260.593,
+          "rssDeltaBytes": 3510272
+        },
+        "broadcast": {
+          "messagesPerSecond": 275178.9382003278,
+          "messages": 20000,
+          "elapsedMs": 72.679981,
+          "cpuUserMs": 88.617,
+          "cpuSystemMs": 125.848,
+          "rssDeltaBytes": -48779264
+        },
+        "connections": {
+          "sequentialPerSecond": 3771.8384306001885,
+          "parallelPerSecond": 7405.528926425507,
+          "sequential": 2000,
+          "parallel": 2000
+        }
+      }
+    },
+    {
+      "library": "ws",
+      "version": "8.23.4",
+      "workloads": {
+        "throughput_16B": {
+          "messagesPerSecond": 700820.475058868,
+          "megabytesPerSecond": 11.213127600941888,
+          "messages": 200000,
+          "elapsedMs": 285.37979,
+          "cpuUserMs": 252.818,
+          "cpuSystemMs": 102.558,
+          "rssDeltaBytes": 15859712
+        },
+        "throughput_1024B": {
+          "messagesPerSecond": 189676.94961681368,
+          "megabytesPerSecond": 194.22919640761722,
+          "messages": 200000,
+          "elapsedMs": 1054.42438,
+          "cpuUserMs": 1057.87,
+          "cpuSystemMs": 109.427,
+          "rssDeltaBytes": 30990336
+        },
+        "throughput_65536B": {
+          "messagesPerSecond": 3909.4360158790882,
+          "megabytesPerSecond": 256.20879873665194,
+          "messages": 200000,
+          "elapsedMs": 51158.274285,
+          "cpuUserMs": 52187.086,
+          "cpuSystemMs": 3716.642,
+          "rssDeltaBytes": 9310208
+        },
+        "throughput_1048576B": {
+          "messagesPerSecond": 247.33872357256953,
+          "megabytesPerSecond": 259.3534494088307,
+          "messages": 20480,
+          "elapsedMs": 82801.429975,
+          "cpuUserMs": 83867.271,
+          "cpuSystemMs": 6022.689,
+          "rssDeltaBytes": -22536192
+        },
+        "latency": {
+          "rounds": 10000,
+          "avgUs": 12.910106200000001,
+          "p50Us": 12.19,
+          "p99Us": 24.852,
+          "maxUs": 926.25,
+          "cpuUserMs": 129.784,
+          "cpuSystemMs": 44.025,
+          "rssDeltaBytes": 21897216
+        },
+        "broadcast": {
+          "messagesPerSecond": 287209.14365922776,
+          "messages": 20000,
+          "elapsedMs": 69.635666,
+          "cpuUserMs": 124.043,
+          "cpuSystemMs": 57.298,
+          "rssDeltaBytes": 37572608
+        },
+        "connections": {
+          "sequentialPerSecond": 3397.6174272346248,
+          "parallelPerSecond": 3674.7579956427185,
+          "sequential": 2000,
+          "parallel": 2000
+        }
+      }
+    }
+  ]
+}

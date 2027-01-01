@@ -1,0 +1,23 @@
+[package]
+name = "sws-client"
+description = "Outgoing WebSocket connections for SWS (Speedy WebSockets)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+sws-core = { workspace = true }
+sws-compression = { workspace = true }
+sws-transport = { workspace = true }
+tokio = { workspace = true }
+rustls = { workspace = true }
+tokio-rustls = { workspace = true }
+base64 = { workspace = true }
+bytes = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+rcgen = "0.14"
+tokio = { workspace = true, features = ["io-util", "rt", "macros", "time", "net"] }

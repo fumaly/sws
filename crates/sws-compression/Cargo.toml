@@ -1,0 +1,12 @@
+[package]
+name = "sws-compression"
+description = "permessage-deflate (RFC 7692) for SWS (Speedy WebSockets)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+flate2 = { workspace = true }
+thiserror = { workspace = true }

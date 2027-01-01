@@ -1,0 +1,23 @@
+{
+  "name": "speedywebsockets-win32-arm64-msvc",
+  "version": "0.1.0",
+  "description": "Speedy WebSockets (SWS) native addon for win32-arm64-msvc",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fumaly/sws.git"
+  },
+  "main": "speedywebsockets.win32-arm64-msvc.node",
+  "files": [
+    "speedywebsockets.win32-arm64-msvc.node"
+  ],
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "file": "clients-deflate",
+  "counts": {
+    "OK": 512,
+    "NON-STRICT": 2,
+    "INFORMATIONAL": 3
+  },
+  "failures": []
+}
