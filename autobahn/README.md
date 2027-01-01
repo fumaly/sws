@@ -1,9 +1,12 @@
 # Autobahn|Testsuite results
 
 SWS is tested against [Autobahn|Testsuite](https://github.com/crossbario/autobahn-testsuite)
-0.8.2 (Autobahn 0.10.9) in both directions, with `permessage-deflate`
-disabled and enabled. Every case of the 517-case suite was executed; there
-are **no failed or errored cases in any of the four runs**.
+in both directions, with `permessage-deflate` disabled and enabled. Every
+case of the 517-case suite was executed; there are **no failed or errored
+cases in any of the four runs**. The reports below were produced with
+AutobahnTestSuite 0.8.2 (Autobahn 0.10.9); CI runs the same four cases with
+the `crossbario/autobahn-testsuite:25.10.1` image (AutobahnTestSuite
+25.10.1 on Autobahn 0.10.9, the same case specs) and gives the same counts.
 
 ## Results (SWS 0.1.0)
 
@@ -26,12 +29,12 @@ Notes on the table:
 - "UNIMPLEMENTED" (216 cases, sections 12 and 13) is what Autobahn reports
   when the extension is disabled on both sides: those cases only exist for
   compressed connections. With compression enabled every one of them passes.
-- In the `clients-deflate` run the SWS client offered `permessage-deflate`,
-  but the 0.8.2 fuzzing server does not negotiate the extension, so the
-  frames were uncompressed. That run therefore shows that a declined offer
-  is handled correctly; compression in the client role is covered by the
-  unit tests and by the interop tests against `ws` (see
-  [../docs/COMPATIBILITY.md](../docs/COMPATIBILITY.md)).
+- In the `clients-deflate` run the SWS client offers `permessage-deflate`
+  and the fuzzing server accepts it (the 101 response carries
+  `Sec-WebSocket-Extensions: permessage-deflate`), so sections 12 and 13
+  exercise compressed frames in the client role. Compression in the server
+  role is covered by the `servers-deflate` run and by the interop tests
+  against `ws` (see [../docs/COMPATIBILITY.md](../docs/COMPATIBILITY.md)).
 - The same five cases are not "OK" in every run:
   - **6.4.3, 6.4.4 (NON-STRICT)**: a text message is sent in three chops,
     the second of which starts an invalid UTF-8 sequence. Strict behaviour
@@ -57,11 +60,11 @@ why 16,384 is not the default.
 
 ## Reproducing
 
-The fuzzing tools require Python 2 (`wstest`). Either use the official
-Docker image as the CI workflow does, or install
-`autobahntestsuite==0.8.2` into a Python 2.7 environment
-(`pip install autobahntestsuite==0.8.2`). With a built addon in the
-package root:
+The CI workflow runs the official
+`crossbario/autobahn-testsuite:25.10.1` image, which contains `wstest`.
+Alternatively install `autobahntestsuite==0.8.2` into a Python 2.7
+environment (`pip install autobahntestsuite==0.8.2`), the version the
+reports in `reports/` were made with. With a built addon in the package root:
 
 ```sh
 npm run build:release

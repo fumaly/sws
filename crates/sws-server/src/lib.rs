@@ -393,7 +393,10 @@ impl WebSocketServer {
 fn bind_with_backlog(addr: SocketAddr, backlog: u32) -> io::Result<TcpListener> {
     let socket = Socket::new(Domain::for_address(addr), Type::STREAM, Some(Protocol::TCP))?;
     // Like Node.js's `net.Server`, so that a restart can rebind the port
-    // while old connections to the previous process are still closing.
+    // while old connections to the previous process are still closing. Not on
+    // Windows, where `SO_REUSEADDR` lets a second socket bind a port that is
+    // already listening (Node.js does not set it there either).
+    #[cfg(not(windows))]
     socket.set_reuse_address(true)?;
     socket.bind(&addr.into())?;
     socket.listen(backlog as i32)?;

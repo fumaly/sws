@@ -35,19 +35,23 @@ jobs:
   build:
     name: Build ${{ matrix.triple }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          # `cross: true` targets are cross-compiled and cannot run on the runner.
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, triple: linux-x64-gnu, cross: false }
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, triple: linux-x64-musl, cross: true }
-          - { os: ubuntu-latest, target: aarch64-unknown-linux-gnu, triple: linux-arm64-gnu, cross: true }
-          - { os: ubuntu-latest, target: aarch64-unknown-linux-musl, triple: linux-arm64-musl, cross: true }
-          - { os: macos-13, target: x86_64-apple-darwin, triple: darwin-x64, cross: false }
-          - { os: macos-latest, target: aarch64-apple-darwin, triple: darwin-arm64, cross: false }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, triple: win32-x64-msvc, cross: false }
-          - { os: windows-latest, target: aarch64-pc-windows-msvc, triple: win32-arm64-msvc, cross: true }
+          # `cross: true` targets are cross-compiled and cannot run on the
+          # runner. `zig: true` targets link with zig, because the runner has
+          # no C toolchain for them; Windows targets link with MSVC instead
+          # (zig cannot produce MSVC binaries).
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, triple: linux-x64-gnu, cross: false, zig: false }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, triple: linux-x64-musl, cross: true, zig: true }
+          - { os: ubuntu-latest, target: aarch64-unknown-linux-gnu, triple: linux-arm64-gnu, cross: true, zig: true }
+          - { os: ubuntu-latest, target: aarch64-unknown-linux-musl, triple: linux-arm64-musl, cross: true, zig: true }
+          - { os: macos-15-intel, target: x86_64-apple-darwin, triple: darwin-x64, cross: false, zig: false }
+          - { os: macos-latest, target: aarch64-apple-darwin, triple: darwin-arm64, cross: false, zig: false }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, triple: win32-x64-msvc, cross: false, zig: false }
+          - { os: windows-latest, target: aarch64-pc-windows-msvc, triple: win32-arm64-msvc, cross: true, zig: false }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -59,11 +63,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: mlugg/setup-zig@v1
+        if: matrix.zig
+        with:
+          version: 0.13.0
       - run: npm install --no-audit --no-fund
       - name: Build native addon
-        run: npx napi build --platform --release --target ${{ matrix.target }} ${{ matrix.cross && '--zig' || '' }} --js false --dts false
+        run: npx napi build --platform --release --target ${{ matrix.target }} ${{ matrix.zig && '--zig' || '' }} --js false --dts false
       - name: Runtime smoke test
         if: ${{ !matrix.cross }}
+        shell: bash
         run: |
           cp speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node
           node -e "
@@ -80,6 +89,7 @@ jobs:
           rm ./sws.${{ matrix.triple }}.node
       - name: Runtime test suite
         if: ${{ !matrix.cross }}
+        shell: bash
         run: |
           cp speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node
           npm test
@@ -97,6 +107,7 @@ jobs:
       # The publish job advertises exactly the targets that left this marker.
       - name: Mark as runtime tested
         if: ${{ !matrix.cross || matrix.triple == 'linux-x64-musl' }}
+        shell: bash
         run: echo "${{ matrix.triple }}" > tested-${{ matrix.triple }}.txt
       - uses: actions/upload-artifact@v4
         if: ${{ !matrix.cross || matrix.triple == 'linux-x64-musl' }}
@@ -104,6 +115,7 @@ jobs:
           name: tested-${{ matrix.triple }}
           path: tested-${{ matrix.triple }}.txt
       - name: Place artifact
+        shell: bash
         run: |
           mkdir -p npm/${{ matrix.triple }}
           cp speedywebsockets.${{ matrix.triple }}.node npm/${{ matrix.triple }}/
@@ -116,6 +128,7 @@ jobs:
     name: Publish
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: npm
     steps:
       - uses: actions/checkout@v4
@@ -138,8 +151,7 @@ jobs:
       # never advertised, and a missing binary for a tested leg fails here.
       - name: Advertise exactly the tested targets
         run: |
-          tested="$(find artifacts -maxdepth 1 -name 'tested-*' -printf '%f
-' | sed 's/^tested-//' | sort | paste -sd, -)"
+          tested="$(cd artifacts && ls -d tested-* | sed 's/^tested-//' | sort | paste -sd, -)"
           echo "tested targets: $tested"
           [ -n "$tested" ]
           node scripts/platform-packages.js --targets "$tested"

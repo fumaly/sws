@@ -1,8 +1,20 @@
 'use strict';
 
 const { once } = require('events');
+const fs = require('fs');
 const http = require('http');
+const path = require('path');
 const SWS = require('..');
+
+const FIXTURES = path.join(__dirname, 'fixtures');
+
+/** PEM key and certificate for 127.0.0.1, so TLS tests need no `openssl` binary. */
+function tlsFixture() {
+  return {
+    key: fs.readFileSync(path.join(FIXTURES, 'tls-key.pem'), 'utf8'),
+    cert: fs.readFileSync(path.join(FIXTURES, 'tls-cert.pem'), 'utf8'),
+  };
+}
 
 /** Starts an echo server on a random port. */
 async function startEchoServer(options = {}, handler) {
@@ -65,4 +77,33 @@ async function waitFor(condition, ms = 5000) {
   }
 }
 
-module.exports = { SWS, startEchoServer, urlFor, connect, collect, closed, startHttpServer, delay, waitFor };
+/**
+ * Like `events.once`, but rejects instead of leaving the test pending forever
+ * when the event never arrives: a missing event must fail the test, not hang
+ * the whole runner.
+ */
+async function waitForEvent(emitter, event, ms = 10000) {
+  let timer;
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms waiting for "${event}"`)), ms);
+  });
+  try {
+    return await Promise.race([once(emitter, event), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+module.exports = {
+  SWS,
+  startEchoServer,
+  urlFor,
+  connect,
+  collect,
+  closed,
+  startHttpServer,
+  delay,
+  waitFor,
+  waitForEvent,
+  tlsFixture,
+};

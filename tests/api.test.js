@@ -4,7 +4,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
 const { once } = require('events');
-const { SWS, startEchoServer, urlFor, connect, collect, closed, delay } = require('./helpers');
+const { SWS, startEchoServer, urlFor, connect, collect, closed, delay, waitForEvent } = require('./helpers');
 
 const { WebSocket, WebSocketServer } = SWS;
 
@@ -171,11 +171,16 @@ describe('WebSocket client', () => {
 
   test('negotiates subprotocols and sends headers', async (t) => {
     let seen;
+    let connected;
+    // The server-side `connection` listener can run after the client's `open`
+    // event, so wait for it explicitly instead of assuming an order.
+    const connectionHandled = new Promise((resolve) => { connected = resolve; });
     const wss = await startEchoServer({
       handleProtocols: (protocols) => protocols[1],
-    }, (ws, req) => { seen = { headers: req.headers, protocol: ws.protocol }; ws.close(1000); });
+    }, (ws, req) => { seen = { headers: req.headers, protocol: ws.protocol }; connected(); ws.close(1000); });
     t.after(() => wss.close());
     const ws = await connect(urlFor(wss), { headers: { 'X-Custom': 'yes' }, auth: 'u:p' }, ['a', 'b']);
+    await connectionHandled;
     assert.equal(ws.protocol, 'b');
     assert.equal(seen.protocol, 'b');
     assert.equal(seen.headers['x-custom'], 'yes');
@@ -307,10 +312,15 @@ describe('WebSocketServer', () => {
 
   test('reports EADDRINUSE as an error event', async () => {
     const first = await startEchoServer();
-    const second = new WebSocketServer({ port: first.address().port, host: '127.0.0.1' });
-    const [err] = await once(second, 'error');
+    // The same host as `first`: with `SO_REUSEADDR` BSD and Windows accept a
+    // specific address on a port held by the wildcard address, so only an
+    // identical address is refused there.
+    const second = new WebSocketServer({ port: first.address().port, host: first.address().address });
+    const [err] = await waitForEvent(second, 'error');
     assert.match(err.message, /bind/);
+    second.close();
     first.close();
+    await waitForEvent(first, 'close');
   });
 
   test('emits headers before connection and applies custom headers', async () => {

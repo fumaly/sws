@@ -522,6 +522,7 @@ fn takeover_socket(_fd: i32) -> Result<Stream> {
     ))
 }
 
+#[cfg(unix)]
 fn io_error(err: std::io::Error) -> Error {
     Error::new(Status::GenericFailure, err.to_string())
 }

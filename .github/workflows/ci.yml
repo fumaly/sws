@@ -13,6 +13,7 @@ jobs:
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -30,6 +31,7 @@ jobs:
   msrv:
     name: Minimum supported Rust
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       # Keep in sync with `rust-version` in Cargo.toml.
@@ -40,6 +42,7 @@ jobs:
   javascript:
     name: JavaScript (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +63,7 @@ jobs:
   autobahn:
     name: Autobahn fuzzing
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -75,23 +79,23 @@ jobs:
         run: |
           PORT=9001 DEFLATE=0 node autobahn/server.js > /tmp/server.log 2>&1 &
           sleep 1
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
             wstest -m fuzzingclient -s fuzzingclient.json
           kill %1 || true
           PORT=9001 DEFLATE=1 node autobahn/server.js > /tmp/server-deflate.log 2>&1 &
           sleep 1
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
             wstest -m fuzzingclient -s fuzzingclient-deflate.json
           kill %1 || true
       - name: Run fuzzing server against the SWS client
         run: |
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
             wstest -m fuzzingserver -s fuzzingserver.json > /tmp/fuzzingserver.log 2>&1 &
           sleep 5
           DEFLATE=0 node autobahn/client.js
           sleep 5
           kill %1 || true
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:0.8.2 \
+          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
             wstest -m fuzzingserver -s fuzzingserver-deflate.json > /tmp/fuzzingserver-deflate.log 2>&1 &
           sleep 5
           DEFLATE=1 node autobahn/client.js
@@ -112,6 +116,7 @@ jobs:
   cross:
     name: Cross-compiled Linux targets
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -146,6 +151,7 @@ jobs:
   benchmark:
     name: Benchmark
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -164,6 +170,7 @@ jobs:
   packaging:
     name: Packaging
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
