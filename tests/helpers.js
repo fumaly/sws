@@ -78,6 +78,15 @@ async function waitFor(condition, ms = 5000) {
 }
 
 /**
+ * Waits until the server tracks `count` clients. The server-side `connection`
+ * event can run after the client's `open` event, so `wss.clients.size` is not
+ * final when `connect()` resolves.
+ */
+function waitForClients(wss, count, ms = 5000) {
+  return waitFor(() => wss.clients !== null && wss.clients.size === count, ms);
+}
+
+/**
  * Like `events.once`, but rejects instead of leaving the test pending forever
  * when the event never arrives: a missing event must fail the test, not hang
  * the whole runner.
@@ -104,6 +113,7 @@ module.exports = {
   startHttpServer,
   delay,
   waitFor,
+  waitForClients,
   waitForEvent,
   tlsFixture,
 };

@@ -4,7 +4,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
 const { once } = require('events');
-const { SWS, startEchoServer, urlFor, connect, collect, closed, delay, waitForEvent } = require('./helpers');
+const { SWS, startEchoServer, urlFor, connect, collect, closed, delay, waitForClients, waitForEvent } = require('./helpers');
 
 const { WebSocket, WebSocketServer } = SWS;
 
@@ -261,10 +261,12 @@ describe('WebSocket client', () => {
 });
 
 describe('WebSocketServer', () => {
-  test('tracks clients and closes them with 1001 on close', async () => {
+  test('tracks clients and closes them with 1001 on close', async (t) => {
     const wss = await startEchoServer();
+    t.after(() => { if (wss.address()) wss.close(); });
     const a = await connect(urlFor(wss));
     const b = await connect(urlFor(wss));
+    await waitForClients(wss, 2);
     assert.equal(wss.clients.size, 2);
     const closes = Promise.all([closed(a), closed(b)]);
     const serverClosed = once(wss, 'close');
@@ -412,6 +414,9 @@ describe('WebSocketServer', () => {
     const wss = await startEchoServer({ maxConnections: 1 });
     t.after(() => wss.close());
     const first = await connect(urlFor(wss));
+    // The limit is enforced against the connections the server tracks, so wait
+    // until the first one is registered.
+    await waitForClients(wss, 1);
     const second = new WebSocket(urlFor(wss));
     const errors = [];
     second.on('error', (err) => errors.push(err));
@@ -419,7 +424,7 @@ describe('WebSocketServer', () => {
     assert.match(errors[0].message, /503/);
     first.terminate();
     await once(first, 'close');
-    await delay(50);
+    await waitForClients(wss, 0);
     const third = await connect(urlFor(wss));
     third.terminate();
     await once(third, 'close');
@@ -430,7 +435,7 @@ describe('WebSocketServer', () => {
     t.after(() => wss.close());
     const sockets = await Promise.all([connect(urlFor(wss)), connect(urlFor(wss)), connect(urlFor(wss))]);
     const all = Promise.all(sockets.map((ws) => collect(ws)));
-    await delay(50);
+    await waitForClients(wss, 3);
     assert.equal(wss.broadcast('to all'), 3);
     const received = await all;
     assert.deepEqual(received.map((messages) => messages[0].data.toString()), ['to all', 'to all', 'to all']);
