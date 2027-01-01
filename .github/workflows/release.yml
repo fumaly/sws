@@ -67,14 +67,21 @@ jobs:
         if: matrix.zig
         with:
           version: 0.13.0
+      - name: Install cargo-zigbuild
+        if: matrix.zig
+        run: cargo install cargo-zigbuild --locked
       - run: npm install --no-audit --no-fund
-      - name: Build native addon
-        run: npx napi build --platform --release --target ${{ matrix.target }} ${{ matrix.zig && '--zig' || '' }} --js false --dts false
+      # `scripts/build.js` is the path CI uses: it drives cargo (cargo-zigbuild
+      # for the zig targets) and leaves `sws.<triple>.node`, the name the loader
+      # looks for, next to `npm/<triple>/speedywebsockets.<triple>.node`.
+      - name: Build the addon for the target
+        env:
+          CARGO: ${{ matrix.zig && 'cargo-zigbuild' || 'cargo' }}
+        run: node scripts/build.js --release --target ${{ matrix.target }}
       - name: Runtime smoke test
         if: ${{ !matrix.cross }}
         shell: bash
         run: |
-          cp speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node
           node -e "
             const SWS = require('./index.js');
             const wss = new SWS.WebSocketServer({ port: 0 }, (ws) => ws.on('message', (d) => ws.send(d)));
@@ -86,12 +93,9 @@ jobs:
               ws.on('open', () => ws.send('ping'));
             });
           "
-          rm ./sws.${{ matrix.triple }}.node
       - name: Runtime test suite
         if: ${{ !matrix.cross }}
-        shell: bash
         run: |
-          cp speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node
           npm test
           npm run test:ts
       # The musl x64 binary cannot run on the glibc runner, but it runs in
@@ -99,10 +103,8 @@ jobs:
       - name: Runtime test suite in Alpine (musl x64)
         if: matrix.triple == 'linux-x64-musl'
         run: |
-          mkdir -p npm/${{ matrix.triple }}
-          cp speedywebsockets.${{ matrix.triple }}.node npm/${{ matrix.triple }}/
           docker run --rm -v "$PWD:/src" -w /src node:24-alpine sh -c '
-            cp npm/${{ matrix.triple }}/speedywebsockets.${{ matrix.triple }}.node ./sws.${{ matrix.triple }}.node &&
+            cp npm/linux-x64-musl/speedywebsockets.linux-x64-musl.node sws.linux-x64-musl.node &&
             npm install --ignore-scripts --no-audit --no-fund && npm test && npm run test:ts'
       # The publish job advertises exactly the targets that left this marker.
       - name: Mark as runtime tested
@@ -114,11 +116,6 @@ jobs:
         with:
           name: tested-${{ matrix.triple }}
           path: tested-${{ matrix.triple }}.txt
-      - name: Place artifact
-        shell: bash
-        run: |
-          mkdir -p npm/${{ matrix.triple }}
-          cp speedywebsockets.${{ matrix.triple }}.node npm/${{ matrix.triple }}/
       - uses: actions/upload-artifact@v4
         with:
           name: native-${{ matrix.triple }}
@@ -127,6 +124,9 @@ jobs:
   publish:
     name: Publish
     needs: build
+    # A manual dispatch from a branch builds and tests every target without
+    # publishing: only `v*` tags ship.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: npm
