@@ -6,7 +6,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('events');
 const SWS = require('..');
-const { startEchoServer, urlFor, connect, collect, closed, delay, waitFor } = require('./helpers');
+const { startEchoServer, urlFor, connect, collect, closed, waitFor } = require('./helpers');
 
 describe('concurrency and lifecycle', () => {
   test('500 concurrent clients each exchange 10 messages', async (t) => {
@@ -26,8 +26,10 @@ describe('concurrency and lifecycle', () => {
       assert.equal(messages[9].data.toString(), `client ${index} message 9`);
     }));
     await Promise.all(sockets.map((ws) => { ws.terminate(); return once(ws, 'close'); }));
-    await delay(100);
-    assert.equal(wss.clients.size, 0);
+    // A terminated client frees its server-side connection a few event-loop
+    // turns later, and 500 of them take longer than a fixed sleep on a loaded
+    // machine.
+    await waitFor(() => wss.clients.size === 0);
   });
 
   test('1500 connect/close cycles leave no clients or sockets behind', async (t) => {
@@ -41,8 +43,7 @@ describe('concurrency and lifecycle', () => {
       ws.close(1000);
       await once(ws, 'close');
     }
-    await delay(200);
-    assert.equal(wss.clients.size, 0);
+    await waitFor(() => wss.clients.size === 0);
     assert.equal(wss._ws.size, 0);
     // Allow generous headroom: the point is to catch leaks that grow with
     // the number of cycles, not to measure exact memory.
