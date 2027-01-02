@@ -78,7 +78,7 @@ Each run prints a summary and writes it to `autobahn/reports/<run>/`;
 Port 9001 is used for the SWS server, ports 9099 and 8080 for the fuzzing
 server and its web interface.
 
-CI runs each of the four suites as its own step through `autobahn/ci.sh`,
+CI runs each of the four suites as its own job through `autobahn/ci.sh`,
 which starts the testee (or the fuzzing server) for that suite, waits for it
 to come up, and always shuts it down again:
 
@@ -92,5 +92,6 @@ bash autobahn/ci.sh client 1    # fuzzing server against the SWS client, deflate
 A suite is retried once if the fuzzing container is killed under it (the
 hosted runner has killed it for memory part way through the
 `permessage-deflate` runs). The retry cannot hide a protocol failure: the
-verdict is `autobahn/summarize.js` over the report, which CI runs after all
-four suites.
+verdict is `autobahn/summarize.js` over the report, which CI runs for each
+suite in the job that produced it. A suite whose job lost its runner writes no
+report, and `summarize.js` fails that job rather than passing it.
