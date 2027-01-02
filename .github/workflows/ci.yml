@@ -61,9 +61,33 @@ jobs:
       - run: npm run test:ts
 
   autobahn:
-    name: Autobahn fuzzing
+    # One job per suite: when a hosted runner is shut down under a job, only the
+    # suite it was running loses its verdict instead of the three that had not
+    # started, and a five-minute leg is cheaper to re-run than the fifteen-minute
+    # job that ran all four.
+    name: Autobahn (${{ matrix.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: server
+            deflate: 0
+            out: servers
+            suite: client against server, deflate off
+          - role: server
+            deflate: 1
+            out: servers-deflate
+            suite: client against server, deflate on
+          - role: client
+            deflate: 0
+            out: clients
+            suite: server against client, deflate off
+          - role: client
+            deflate: 1
+            out: clients-deflate
+            suite: server against client, deflate on
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -77,34 +101,25 @@ jobs:
       # The outdir lives in the spec file, so each run reports into its own
       # directory.
       #
-      # Every suite is its own step with its own testee and its own container:
-      # a run that dies cannot leave a testee behind, and a testee that fails
-      # to start (for example because a stale process still holds the port)
-      # fails the step instead of letting the suite report on the wrong build.
-      # `autobahn/ci.sh` also retries a suite once when the hosted runner kills
-      # the fuzzing container for memory (exit 137), which says nothing about
-      # the protocol.
-      - name: Fuzzing client against the SWS server, permessage-deflate off
-        run: bash autobahn/ci.sh server 0
-      - name: Fuzzing client against the SWS server, permessage-deflate on
-        run: bash autobahn/ci.sh server 1
-      - name: Fuzzing server against the SWS client, permessage-deflate off
-        run: bash autobahn/ci.sh client 0
-      - name: Fuzzing server against the SWS client, permessage-deflate on
-        run: bash autobahn/ci.sh client 1
+      # The suite gets its own testee and its own container: a run that dies
+      # cannot leave a testee behind, and a testee that fails to start (for
+      # example because a stale process still holds the port) fails the step
+      # instead of letting the suite report on the wrong build. `ci.sh` also
+      # retries a suite once when the hosted runner kills the fuzzing container
+      # for memory (exit 137), which says nothing about the protocol.
+      - name: Fuzz, ${{ matrix.suite }}
+        run: bash autobahn/ci.sh ${{ matrix.role }} ${{ matrix.deflate }}
       # summarize.js exits non-zero when any case failed, and it fails as well
-      # when a run left no report behind, so it runs even after a failed step.
+      # when a run left no report behind, so it runs even after a failed step:
+      # a suite without a report has no verdict and must not look green.
       - name: Summarize
         if: always()
-        run: |
-          for dir in servers servers-deflate clients clients-deflate; do
-            node autobahn/summarize.js "autobahn/reports/$dir/index.json"
-          done
+        run: node autobahn/summarize.js "autobahn/reports/${{ matrix.out }}/index.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: autobahn-reports
-          path: autobahn/reports
+          name: autobahn-${{ matrix.out }}
+          path: autobahn/reports/${{ matrix.out }}
 
   cross:
     name: Cross-compiled Linux targets
