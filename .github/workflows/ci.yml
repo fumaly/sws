@@ -74,35 +74,28 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build:release
       # The fuzzing tools only run on Python 2, so the official image is used.
-      # `-s` selects the spec file (the outdir inside it differs per run).
-      - name: Run fuzzing client against the SWS server
-        run: |
-          PORT=9001 DEFLATE=0 node autobahn/server.js > /tmp/server.log 2>&1 &
-          sleep 1
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
-            wstest -m fuzzingclient -s fuzzingclient.json
-          kill %1 || true
-          PORT=9001 DEFLATE=1 node autobahn/server.js > /tmp/server-deflate.log 2>&1 &
-          sleep 1
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
-            wstest -m fuzzingclient -s fuzzingclient-deflate.json
-          kill %1 || true
-      - name: Run fuzzing server against the SWS client
-        run: |
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
-            wstest -m fuzzingserver -s fuzzingserver.json > /tmp/fuzzingserver.log 2>&1 &
-          sleep 5
-          DEFLATE=0 node autobahn/client.js
-          sleep 5
-          kill %1 || true
-          docker run --rm --network host -v "$PWD/autobahn:/autobahn" -w /autobahn crossbario/autobahn-testsuite:25.10.1 \
-            wstest -m fuzzingserver -s fuzzingserver-deflate.json > /tmp/fuzzingserver-deflate.log 2>&1 &
-          sleep 5
-          DEFLATE=1 node autobahn/client.js
-          sleep 5
-          kill %1 || true
-      # summarize.js exits non-zero when any case failed.
+      # The outdir lives in the spec file, so each run reports into its own
+      # directory.
+      #
+      # Every suite is its own step with its own testee and its own container:
+      # a run that dies cannot leave a testee behind, and a testee that fails
+      # to start (for example because a stale process still holds the port)
+      # fails the step instead of letting the suite report on the wrong build.
+      # `autobahn/ci.sh` also retries a suite once when the hosted runner kills
+      # the fuzzing container for memory (exit 137), which says nothing about
+      # the protocol.
+      - name: Fuzzing client against the SWS server, permessage-deflate off
+        run: bash autobahn/ci.sh server 0
+      - name: Fuzzing client against the SWS server, permessage-deflate on
+        run: bash autobahn/ci.sh server 1
+      - name: Fuzzing server against the SWS client, permessage-deflate off
+        run: bash autobahn/ci.sh client 0
+      - name: Fuzzing server against the SWS client, permessage-deflate on
+        run: bash autobahn/ci.sh client 1
+      # summarize.js exits non-zero when any case failed, and it fails as well
+      # when a run left no report behind, so it runs even after a failed step.
       - name: Summarize
+        if: always()
         run: |
           for dir in servers servers-deflate clients clients-deflate; do
             node autobahn/summarize.js "autobahn/reports/$dir/index.json"

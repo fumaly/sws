@@ -163,8 +163,16 @@ jobs:
           for triple in $(node -e "console.log(Object.keys(require('./package.json').optionalDependencies).map((n) => n.replace('speedywebsockets-', '')).join(' '))"); do
             (cd "npm/$triple" && npm pack --pack-destination /tmp/packs)
           done
+          # Only the platform package of this runner may be installed here:
+          # `npm install` of every tarball at once fails with EBADPLATFORM as
+          # soon as one of them has an `os`/`cpu` that does not match.
+          version="$(node -e "process.stdout.write(require('./package.json').version)")"
+          triple="$(node -e "process.stdout.write(require('./lib/loader').detectTriple())")"
+          echo "installing speedywebsockets-$version.tgz with speedywebsockets-$triple-$version.tgz"
           mkdir -p /tmp/install && cd /tmp/install && npm init -y >/dev/null
-          npm install /tmp/packs/speedywebsockets-*.tgz --no-audit --no-fund
+          npm install "/tmp/packs/speedywebsockets-$triple-$version.tgz" "/tmp/packs/speedywebsockets-$version.tgz" --no-audit --no-fund
+          # The loader resolves the platform package from node_modules, so this
+          # fails if the platform package is missing or not resolvable.
           node -e "const { WebSocketServer } = require('speedywebsockets'); console.log('installed:', typeof WebSocketServer)"
       - name: Configure npm authentication
         run: |
