@@ -670,6 +670,17 @@ async fn connect_task(
         }
         result = handshake => match result {
             Ok(connected) => {
+                // `close()` can land after the last poll of the handshake but
+                // before this arm runs: `select!` only prefers the cancel
+                // branch when both are ready in the same poll. Abort instead of
+                // opening a socket the caller already asked to close.
+                if inner.cancel.load(Ordering::Acquire) {
+                    inner.fail_before_open(
+                        "WebSocket was closed before the connection was established".to_owned(),
+                        "WS_ERR_CLOSED_ABNORMALLY",
+                    );
+                    return;
+                }
                 *inner.protocol.lock().unwrap() = connected.protocol.clone();
                 *inner.extensions.lock().unwrap() = connected.extensions.clone();
                 let config = js_options.connection_config(connected.deflate);
