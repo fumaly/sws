@@ -174,13 +174,25 @@ jobs:
           # The loader resolves the platform package from node_modules, so this
           # fails if the platform package is missing or not resolvable.
           node -e "const { WebSocketServer } = require('speedywebsockets'); console.log('installed:', typeof WebSocketServer)"
+      # setup-node points npm at its own userconfig and puts a placeholder
+      # token in it (`XXXXX-XXXXX-XXXXX-XXXXX`, see its authutil) so that npm
+      # always has something to substitute for NODE_AUTH_TOKEN. Writing the real
+      # token to ~/.npmrc leaves npm sending that placeholder, and the registry
+      # answers a publish with the placeholder with a 404. Write to the file npm
+      # actually reads instead, and delete it on the Trusted Publishing path so
+      # npm falls back to OIDC rather than presenting a bogus credential.
       - name: Configure npm authentication
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          if [ -n "${{ secrets.NPM_TOKEN }}" ]; then
-            echo "//registry.npmjs.org/:_authToken=${{ secrets.NPM_TOKEN }}" > ~/.npmrc
-            echo "using the NPM_TOKEN secret"
+          npmrc="${NPM_CONFIG_USERCONFIG:-$HOME/.npmrc}"
+          if [ -n "$NPM_TOKEN" ]; then
+            printf '//registry.npmjs.org/:_authToken=%s\nregistry=https://registry.npmjs.org/\n' "$NPM_TOKEN" > "$npmrc"
+            # whoami fails here, on a clear 401, rather than as a 404 on publish.
+            echo "using the NPM_TOKEN secret, publishing as $(npm whoami)"
           else
             echo "no NPM_TOKEN secret: publishing with npm Trusted Publishing (OIDC)"
+            rm -f "$npmrc"
           fi
       - name: Publish platform packages
         run: |
